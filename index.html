@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Planner</title>
+<style>
+  :root {
+    --bg-normal: #fff7ee; --bg-pre: #f6f0ff; --bg-period: #fff0f3;
+    --card: #ffffff; --ink: #3a2f3a; --muted: #6f5d6a;
+    --accent: #e0819f; --accent-ink: #ffffff; --soft: #fde6ee; --line: #efd0db;
+    --calm: #5fa892; --calm-soft: #e3f3ee; --warn-soft: #fff1d6;
+    --pre: #a08bd2; --pre-soft: #ece4fb; --period: #e0819f; --period-soft: #fde1ea;
+    --normal: #e2ad62; --normal-soft: #fdf0d9; --track: #f3e6ea; --err: #b8325d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg-normal: #241f1b; --bg-pre: #221e2b; --bg-period: #2a1d23;
+      --card: #31282f; --ink: #f6eaf0; --muted: #c9b6c2;
+      --accent: #f09ab6; --accent-ink: #2a1a22; --soft: #48303b; --line: #54404c;
+      --calm: #8cc9b9; --calm-soft: #243a34; --warn-soft: #4a3c22;
+      --pre: #b9a5e6; --pre-soft: #3a3150; --period: #f09ab6; --period-soft: #4c2e3a;
+      --normal: #e9be7e; --normal-soft: #4a3b24; --track: #463a41; --err: #ff9fbd;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg-normal: #241f1b; --bg-pre: #221e2b; --bg-period: #2a1d23;
+    --card: #31282f; --ink: #f6eaf0; --muted: #c9b6c2;
+    --accent: #f09ab6; --accent-ink: #2a1a22; --soft: #48303b; --line: #54404c;
+    --calm: #8cc9b9; --calm-soft: #243a34; --warn-soft: #4a3c22;
+    --pre: #b9a5e6; --pre-soft: #3a3150; --period: #f09ab6; --period-soft: #4c2e3a;
+    --normal: #e9be7e; --normal-soft: #4a3b24; --track: #463a41; --err: #ff9fbd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg-normal); color: var(--ink); transition: background .4s;
+    font: 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Hiragino Sans", sans-serif; }
+  body[data-phase="pre"] { background: var(--bg-pre); }
+  body[data-phase="period"] { background: var(--bg-period); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 4px 0 12px; }
+  h2 { font-size: 19px; margin: 0 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; flex-wrap: nowrap; }
+  select, input { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px 10px; min-height: 48px; }
+  :is(button, select, input, a):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 15px; background: var(--normal-soft); }
+  .tag.pre { background: var(--pre-soft); }
+  .tag.period { background: var(--period-soft); }
+  .tag.calm { background: var(--calm-soft); }
+  .label { font-size: 15px; color: var(--muted); margin: 12px 0 6px; }
+  .choices { display: grid; gap: 8px; }
+  .choices.e { grid-template-columns: repeat(5, 1fr); }
+  .choices.p { grid-template-columns: repeat(4, 1fr); }
+  button { font: inherit; cursor: pointer; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); padding: 10px 12px; min-height: 48px; }
+  .choices button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 8px 0; min-height: 72px; transition: transform .12s, background .2s; }
+  .choices button:active { transform: scale(.94); }
+  .choices .emo { font-size: 28px; line-height: 1.1; }
+  .choices .n { font-size: 13px; color: var(--muted); line-height: 1.2; text-align: center; }
+  .choices button.on { background: var(--accent); border-color: var(--accent); }
+  .choices button.on .n { color: var(--accent-ink); }
+  .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--accent); margin: 2px 0; }
+  .dot.l0 { background: transparent; }
+  .dot.l1 { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .dot.l2 { background: color-mix(in srgb, var(--accent) 65%, transparent); }
+  .dot.l3 { background: var(--accent); }
+  .choices button.on .dot { border-color: var(--accent-ink); }
+  .primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 100%; margin-top: 14px; font-weight: 600; min-height: 52px; }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .primary.done { background: var(--calm-soft); color: var(--ink); border-color: transparent; opacity: 1; }
+  .compact { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 10px 16px; }
+  .compact .txt { font-size: 17px; }
+  .task { border: none; display: flex; gap: 14px; align-items: center; }
+  .task.light { background: var(--pre-soft); }
+  .task.normal { background: var(--calm-soft); }
+  .task .icon { font-size: 40px; line-height: 1; }
+  .task .title { font-size: 24px; font-weight: 700; }
+  .task .mins { font-size: 16px; color: var(--muted); }
+  .task .note { font-size: 16px; margin-top: 4px; }
+  .enter { animation: slideIn .35s ease-out; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .enter { animation: none; } body { transition: none; } }
+  .status { font-size: 16px; color: var(--muted); margin-bottom: 8px; }
+  .ask { background: var(--warn-soft); border-color: transparent; }
+  .ask .row { margin-top: 10px; }
+  .error { color: var(--err); font-weight: 600; margin-top: 8px; }
+  .big { font-size: 22px; font-weight: 700; }
+  .textbtn { background: none; border: none; color: var(--muted); text-decoration: underline;
+    text-underline-offset: 3px; font-size: 16px; display: block; margin: -4px auto 10px; padding: 6px 10px; min-height: 44px; }
+  .textbtn.inline { display: inline-block; margin: 0; color: var(--accent); font-weight: 600; }
+  a.link { color: var(--accent); font-weight: 600; text-decoration: none; display: inline-block; padding: 12px 0; min-height: 44px; }
+  .bar { margin-top: 12px; }
+  .bar .top { display: flex; justify-content: space-between; font-size: 16px; }
+  .bar .track { height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 4px; }
+  .bar .fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .5s; }
+  .bar .fill.done { background: var(--calm); }
+  .strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .day { padding: 8px 0 6px; text-align: center; border-radius: 12px; border: 2px solid transparent; font-size: 13px; min-height: 0; }
+  .day .wd { color: var(--muted); }
+  .day .dn { font-size: 18px; font-weight: 700; }
+  .day .ph { width: 10px; height: 10px; border-radius: 50%; margin: 4px auto; background: var(--normal); }
+  .day .ph.pre { background: var(--pre); }
+  .day .ph.period { background: var(--period); }
+  .day .sh { color: var(--muted); font-size: 12px; }
+  .day .ck { height: 16px; font-size: 13px; color: var(--calm); font-weight: 700; }
+  .day.sel { border-color: var(--accent); background: var(--soft); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; background: var(--normal); }
+  .legend .pre::before { background: var(--pre); }
+  .legend .period::before { background: var(--period); }
+  .legend .ckl::before { content: "✓"; width: auto; height: auto; background: none; color: var(--calm); font-weight: 700; }
+  .num { width: 5em; }
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 12px 0 16px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="viewTitle">Today</h1>
+
+  <!-- 1. Date picker, phase tag -->
+  <div class="card">
+    <div class="row">
+      <select id="date" aria-label="Date"></select>
+      <span class="tag" id="phaseTag"></span>
+      <span class="tag calm" id="shiftTag"></span>
+    </div>
+  </div>
+
+  <section id="today">
+    <!-- 2. Check-in (collapses to one line after Save) -->
+    <div class="card" id="checkin"></div>
+    <!-- 3/4. Task card + override -->
+    <div id="taskArea"></div>
+    <!-- S9: record what she studied -->
+    <div id="logArea"></div>
+    <!-- 5. Link: Week -->
+    <a href="#" class="link" id="toWeek">Week →</a>
+  </section>
+
+  <section id="week" class="hidden">
+    <div class="card" id="weekStrip"></div>
+    <div class="card" id="weekCounts"></div>
+    <div class="card">
+      <h2 id="tHead">Weekly target</h2>
+      <div id="targetLine" class="row between hidden"></div>
+      <div id="targetForm">
+        <div class="row">
+          <label><span id="lPages">Pages</span> <input id="tPages" class="num" inputmode="numeric"></label>
+          <label><span id="lUnits">Units</span> <input id="tUnits" class="num" inputmode="numeric"></label>
+        </div>
+        <button class="primary" id="saveTarget">Save target</button>
+        <div id="targetMsg"></div>
+      </div>
+    </div>
+    <a href="#" class="link" id="toToday">← Today</a>
+  </section>
+
+  <!-- 6. Footer -->
+  <footer id="footer">Prototype with made-up data</footer>
+
+</main>
+
+<script>
+// Sample data from the brief (section 5). Energy/pain columns are not used: check-in starts empty.
+const CSV = `date,weekday,shift_end,phase,energy,pain,pages_done_week,units_done_week
+2026-12-01,Mon,18:00,normal,4,0,0,0
+2026-12-02,Tue,18:00,normal,4,0,6,0
+2026-12-03,Wed,off,normal,5,0,12,1
+2026-12-04,Thu,off,normal,4,0,22,1
+2026-12-05,Fri,18:00,pre3,2,0,22,1
+2026-12-06,Sat,18:00,pre3,2,0,22,1
+2026-12-07,Sun,18:00,pre3,1,0,22,1
+2026-12-08,Mon,18:00,period1,2,3,0,0
+2026-12-09,Tue,18:00,period2,1,3,0,0
+2026-12-10,Wed,off,period3,2,2,0,0
+2026-12-11,Thu,off,normal,3,0,6,0
+2026-12-12,Fri,18:00,normal,4,0,12,1
+2026-12-13,Sat,18:00,normal,4,0,18,1
+2026-12-14,Sun,18:00,normal,4,0,24,2`;
+const lines = CSV.trim().split("\n"); const head = lines[0].split(",");
+const DATA = lines.slice(1).map(l => Object.fromEntries(l.split(",").map((v, i) => [head[i], v])));
+const DATES = DATA.map(r => r.date);
+
+const HARD_PHASES = ["pre3", "period1", "period2", "period3"];
+const MIN = { hard: 15, shift: 40, off: 60 };
+const phaseGroup = p => p === "pre3" ? "pre" : p.startsWith("period") ? "period" : "normal";
+const ENERGY_FACE = { 1: "😩", 2: "😔", 3: "😐", 4: "🙂", 5: "😄" };
+
+// ---------- Text ----------
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const TXT = {
+  en: {
+    today: "Today", week: "Week", toWeek: "Week →", toToday: "← Today",
+    howFeel: "How do you feel?", energy: "Energy", pain: "Pain",
+    painWords: ["none", "mild", "strong", "very strong"],
+    save: "Save", saved: "Saved ✓", update: "Update", edit: "Edit",
+    checkedIn: (e, p) => `Checked in: energy ${e}, pain ${p}`,
+    checkFirst: "Check in first",
+    painAsk: "Pain 3 two days in a row. Still want today's task?", yes: "Yes", notToday: "Not today",
+    noTask: "No task today",
+    kindAsk: "Is today a work day or a day off?", workDay: "Work day", dayOff: "Day off",
+    lightTitle: "15 min light review", normalTitle: m => `${m} min review + new grammar`,
+    minutes: m => `${m} minutes`,
+    noteLight: "15 minutes is enough today.", noteShift: "A steady session after work.", noteOff: "A longer session on your day off.",
+    override: "I feel fine, give me the normal plan", back: "Back to 15 min",
+    ovAsk: "Normal plan 3 hard days in a row. Switch anyway?", keep15: "Keep 15 min",
+    weekOf: d => `Week of ${d}`, setFirst: "Set your weekly target first",
+    counts: (pd, tp, ud, tu) => `${pd} of ${tp} pages, ${ud} of ${tu} units`,
+    reached: "Target reached",
+    leftBoth: (p, u) => `${plural(p, "page")} and ${plural(u, "unit")} left`,
+    leftUnits: u => `Pages: Target reached. ${plural(u, "unit")} left`,
+    leftPages: p => `${plural(p, "page")} left. Units: Target reached`,
+    tHead: "Weekly target", pages: "Pages", units: "Units", grammarUnits: "Grammar units",
+    saveTarget: "Save target", targetLine: (p, u) => `Target: ${plural(p, "page")}, ${plural(u, "unit")}`, change: "Change",
+    atLeast1: "Enter at least 1", over60: "More than 60 pages this week. Save anyway?", changeIt: "Change",
+    phase: { normal: "Normal", pre3: "3 days before period", period1: "Period day 1", period2: "Period day 2", period3: "Period day 3" },
+    work: e => `Work, ends ${e}`, off: "Day off", shiftUnknown: "Shift unknown",
+    legNormal: "Normal", legPre: "Before period", legPeriod: "Period", legCk: "Checked in",
+    wd: { Mon: "Mon", Tue: "Tue", Wed: "Wed", Thu: "Thu", Fri: "Fri", Sat: "Sat", Sun: "Sun" }, stripWork: "work", stripOff: "off",
+    footer: "Prototype with made-up data",
+    logHead: "What did you study?", add: "Add", logBad: "Enter whole numbers, at least one above 0",
+    logged: (p, u) => `Added today: ${plural(p, "page")}, ${plural(u, "unit")}`
+  }
+};
+
+// In-memory state only: nothing survives a reload.
+const S = {
+  view: "today", date: DATES[0],
+  draft: {},        // date -> {energy, pain} (tapped, not saved)
+  saved: {},        // date -> {energy, pain}
+  editing: {},      // date -> true while the saved check-in is reopened
+  override: {},     // date -> true when she chose the normal plan
+  askOverride: null,// date waiting for "3 hard days in a row" answer
+  painAnswer: {},   // date -> "yes" | "no"
+  dayType: {},      // date -> "shift" | "off" when shift_end is missing
+  target: null, editTarget: false, pendingTarget: null, targetMsg: "",
+  logged: {}, logMsg: "",  // S9: date -> {pages, units}
+  animate: false
+};
+
+const $ = id => document.getElementById(id);
+const t = () => TXT.en;
+const row = d => DATA.find(r => r.date === d);
+const prevDate = (d, n = 1) => DATES[DATES.indexOf(d) - n];
+const isHard = d => {
+  const r = row(d), c = S.saved[d];
+  return !!c && (HARD_PHASES.includes(r.phase) || c.energy <= 2 || c.pain >= 3);
+};
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const dayKind = d => { const se = row(d).shift_end; if (!se) return S.dayType[d] || null; return se === "off" ? "off" : "shift"; };
+
+function weekDates(d) { // counters reset on Monday
+  let i = DATES.indexOf(d);
+  while (i > 0 && row(DATES[i]).weekday !== "Mon") i--;
+  return DATES.slice(i, i + 7);
+}
+function weekCounts(d) { // data counts, plus what she added earlier this week (S9)
+  const r = row(d); let p = +r.pages_done_week, u = +r.units_done_week;
+  for (const x of weekDates(d)) if (x <= d && S.logged[x]) { p += S.logged[x].pages; u += S.logged[x].units; }
+  return { p, u };
+}
+
+function render() {
+  const T = t(), r = row(S.date), g = phaseGroup(r.phase);
+  document.body.dataset.phase = g;
+  $("date").innerHTML = DATA.map(x => `<option value="${x.date}">${x.date} ${T.wd[x.weekday]}</option>`).join("");
+  $("date").value = S.date;
+  $("viewTitle").textContent = S.view === "today" ? T.today : T.week;
+  $("today").classList.toggle("hidden", S.view !== "today");
+  $("week").classList.toggle("hidden", S.view !== "week");
+  $("phaseTag").textContent = T.phase[r.phase] || r.phase;
+  $("phaseTag").className = "tag " + g;
+  $("shiftTag").textContent = !r.shift_end ? T.shiftUnknown : r.shift_end === "off" ? T.off : T.work(r.shift_end);
+  $("toWeek").textContent = T.toWeek; $("toToday").textContent = T.toToday; $("footer").textContent = T.footer;
+  S.view === "today" ? renderToday() : renderWeek();
+  S.animate = false;
+}
+
+function renderCheckin() {
+  const T = t(), d = S.date, c = S.saved[d], box = $("checkin");
+  if (c && !S.editing[d]) {   // collapsed: one line, so the task sits near the top on a phone
+    box.className = "card compact" + (S.animate ? " enter" : "");
+    box.innerHTML = `<span class="txt">${esc(T.checkedIn(c.energy, c.pain))}</span>
+      <button class="textbtn inline" data-act="edit">${T.edit}</button>`;
+    return;
+  }
+  const dr = S.draft[d] || {};
+  box.className = "card";
+  let btn;
+  const complete = dr.energy !== undefined && dr.pain !== undefined;
+  if (!c) btn = `<button class="primary" data-act="save" ${complete ? "" : "disabled"}>${T.save}</button>`;
+  else if (dr.energy === c.energy && dr.pain === c.pain) btn = `<button class="primary done" data-act="close">${T.saved}</button>`;
+  else btn = `<button class="primary" data-act="save">${T.update}</button>`;
+  box.innerHTML = `<h2>${T.howFeel}</h2>
+    <div class="label">${T.energy}</div>
+    <div class="choices e" id="energy">${[1, 2, 3, 4, 5].map(v =>
+      `<button data-k="energy" data-v="${v}" aria-label="${T.energy} ${v}" aria-pressed="${dr.energy === v}" class="${dr.energy === v ? "on" : ""}"><span class="emo" aria-hidden="true">${ENERGY_FACE[v]}</span><span class="n">${v}</span></button>`).join("")}</div>
+    <div class="label">${T.pain}</div>
+    <div class="choices p" id="pain">${[0, 1, 2, 3].map(v =>
+      `<button data-k="pain" data-v="${v}" aria-label="${T.pain} ${v}, ${T.painWords[v]}" aria-pressed="${dr.pain === v}" class="${dr.pain === v ? "on" : ""}"><span class="dot l${v}" aria-hidden="true"></span><span class="n">${v} ${T.painWords[v]}</span></button>`).join("")}</div>
+    ${btn}`;
+}
+
+function renderToday() {
+  renderCheckin();
+  const T = t(), d = S.date, c = S.saved[d], area = $("taskArea"), enter = S.animate ? " enter" : "";
+  $("logArea").innerHTML = "";
+  if (!c) { area.innerHTML = `<div class="card"><div class="big">${T.checkFirst}</div></div>`; return; }
+
+  let html = S.editing[d] ? `<div class="status">${esc(T.checkedIn(c.energy, c.pain))}</div>` : "";
+
+  // Ask: pain 3 two days in a row
+  const p = prevDate(d);
+  if (c.pain === 3 && p && S.saved[p] && S.saved[p].pain === 3 && !S.painAnswer[d]) {
+    area.innerHTML = html + `<div class="card ask${enter}">${T.painAsk}
+      <div class="row"><button data-act="pain-yes">${T.yes}</button><button data-act="pain-no">${T.notToday}</button></div></div>`;
+    return;
+  }
+  if (S.painAnswer[d] === "no") { area.innerHTML = html + `<div class="card${enter}"><div class="big">${T.noTask}</div></div>`; return; }
+
+  // Ask: shift_end missing
+  const kind = dayKind(d);
+  if (!kind) {
+    area.innerHTML = html + `<div class="card ask${enter}">${T.kindAsk}
+      <div class="row"><button data-act="kind-shift">${T.workDay}</button><button data-act="kind-off">${T.dayOff}</button></div></div>`;
+    return;
+  }
+
+  const hard = isHard(d), useNormal = !hard || S.override[d];
+  let title, mins, icon, note, cls;
+  if (!useNormal) { mins = MIN.hard; title = T.lightTitle; icon = "🌙"; note = T.noteLight; cls = "light"; }
+  else {
+    mins = MIN[kind]; title = T.normalTitle(mins); cls = "normal";
+    icon = kind === "off" ? "☀️" : "📖"; note = kind === "off" ? T.noteOff : T.noteShift;
+  }
+  html += `<div class="card task ${cls}${enter}"><div class="icon" aria-hidden="true">${icon}</div>
+    <div><div class="title">${esc(title)}</div><div class="mins">${T.minutes(mins)}</div><div class="note">${esc(note)}</div></div></div>`;
+
+  if (hard && !S.override[d]) {
+    html += S.askOverride === d
+      ? `<div class="card ask enter">${T.ovAsk}<div class="row"><button data-act="ov-yes">${T.yes}</button><button data-act="ov-no">${T.keep15}</button></div></div>`
+      : `<button class="textbtn" data-act="override">${T.override}</button>`;
+  } else if (hard && S.override[d]) {
+    html += `<button class="textbtn" data-act="undo">${T.back}</button>`;
+  }
+  area.innerHTML = html;
+
+  { // S9: record what she studied
+    const l = S.logged[d];
+    $("logArea").innerHTML = `<div class="card"><h2>${T.logHead}</h2>
+      <div class="row"><label>${T.pages} <input id="logP" class="num" inputmode="numeric"></label>
+      <label>${T.units} <input id="logU" class="num" inputmode="numeric"></label>
+      <button data-act="log">${T.add}</button></div>
+      ${S.logMsg ? `<div class="error">${esc(S.logMsg)}</div>` : ""}
+      ${l ? `<div class="status" style="margin:10px 0 0">${esc(T.logged(l.pages, l.units))}</div>` : ""}</div>`;
+  }
+}
+
+function bar(label, done, target) {
+  const pct = Math.min(100, Math.round(done / target * 100));
+  return `<div class="bar"><div class="top"><span>${label}</span><span>${done} / ${target}</span></div>
+    <div class="track" role="progressbar" aria-label="${label}" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${target}">
+    <div class="fill${done >= target ? " done" : ""}" style="width:${pct}%"></div></div></div>`;
+}
+
+function renderWeek() {
+  const T = t(), tg = S.target, box = $("weekCounts"), wk = weekDates(S.date);
+
+  $("weekStrip").innerHTML = `<div class="strip">${wk.map(d => {
+    const x = row(d);
+    return `<button class="day${d === S.date ? " sel" : ""}" data-date="${d}" aria-label="${d}${S.saved[d] ? ", " + T.legCk : ""}">
+      <div class="wd">${T.wd[x.weekday]}</div><div class="dn">${+d.slice(8)}</div>
+      <div class="ph ${phaseGroup(x.phase)}"></div><div class="sh">${x.shift_end === "off" ? T.stripOff : T.stripWork}</div>
+      <div class="ck">${S.saved[d] ? "✓" : ""}</div></button>`;
+  }).join("")}</div>
+  <div class="legend"><span class="normal">${T.legNormal}</span><span class="pre">${T.legPre}</span><span class="period">${T.legPeriod}</span><span class="ckl">${T.legCk}</span></div>`;
+
+  if (!tg) {
+    box.innerHTML = `<div class="big">${T.setFirst}</div><div class="status">${T.weekOf(wk[0])}</div>`;
+  } else {
+    const { p: pd, u: ud } = weekCounts(S.date);
+    const pl = tg.pages - pd, ul = tg.units - ud;
+    const left = pl <= 0 && ul <= 0 ? T.reached : pl <= 0 ? T.leftUnits(ul) : ul <= 0 ? T.leftPages(pl) : T.leftBoth(pl, ul);
+    box.innerHTML = `<div class="status">${T.weekOf(wk[0])}</div>
+      <div class="big">${T.counts(pd, tg.pages, ud, tg.units)}</div>
+      ${bar(T.pages, pd, tg.pages)}${bar(T.grammarUnits, ud, tg.units)}
+      <div style="margin-top:12px">${left}</div>`;
+  }
+
+  // Target: one line once set; the form opens again on Change
+  $("tHead").textContent = T.tHead; $("lPages").textContent = T.pages; $("lUnits").textContent = T.units;
+  $("saveTarget").textContent = T.saveTarget;
+  const showForm = !tg || S.editTarget || S.pendingTarget;
+  $("targetForm").classList.toggle("hidden", !showForm);
+  $("targetLine").classList.toggle("hidden", !!showForm);
+  if (tg) $("targetLine").innerHTML = `<span>${esc(T.targetLine(tg.pages, tg.units))}</span><button class="textbtn inline" data-act="t-change">${T.change}</button>`;
+  let msg = S.targetMsg ? `<div class="error">${esc(S.targetMsg)}</div>` : "";
+  if (S.pendingTarget) msg = `<div class="card ask" style="margin:12px 0 0">${T.over60}
+      <div class="row"><button data-act="t-yes">${T.save}</button><button data-act="t-no">${T.changeIt}</button></div></div>`;
+  $("targetMsg").innerHTML = msg;
+}
+
+// ---------- Events ----------
+const setDate = d => { S.date = d; S.askOverride = null; S.targetMsg = ""; S.logMsg = ""; render(); };
+$("date").addEventListener("change", e => setDate(e.target.value));
+$("weekStrip").addEventListener("click", e => { const b = e.target.closest("button[data-date]"); if (b) setDate(b.dataset.date); });
+$("toWeek").addEventListener("click", e => { e.preventDefault(); S.view = "week"; render(); });
+$("toToday").addEventListener("click", e => { e.preventDefault(); S.view = "today"; render(); });
+
+$("checkin").addEventListener("click", e => {
+  const d = S.date, k = e.target.closest("button[data-k]"), a = e.target.closest("button[data-act]");
+  if (k) { S.draft[d] = { ...(S.draft[d] || {}), [k.dataset.k]: +k.dataset.v }; render(); return; }
+  if (!a) return;
+  if (a.dataset.act === "edit") { S.editing[d] = true; S.draft[d] = { ...S.saved[d] }; }
+  if (a.dataset.act === "close") { S.editing[d] = false; }
+  if (a.dataset.act === "save") {
+    const dr = S.draft[d]; if (!dr || dr.energy === undefined || dr.pain === undefined) return;
+    S.saved[d] = { energy: dr.energy, pain: dr.pain };
+    S.editing[d] = false; delete S.painAnswer[d]; S.animate = true;
+  }
+  render();
+});
+
+$("taskArea").addEventListener("click", e => {
+  const a = e.target.closest("button[data-act]"); if (!a) return;
+  const d = S.date;
+  switch (a.dataset.act) {
+    case "override": {
+      const p1 = prevDate(d), p2 = prevDate(d, 2);
+      const streak = p1 && p2 && [p1, p2].every(x => isHard(x) && S.override[x]);
+      if (streak) S.askOverride = d; else { S.override[d] = true; S.animate = true; }
+      break;
+    }
+    case "ov-yes": S.override[d] = true; S.askOverride = null; S.animate = true; break;
+    case "ov-no": S.askOverride = null; break;
+    case "undo": delete S.override[d]; S.animate = true; break;
+    case "pain-yes": S.painAnswer[d] = "yes"; S.animate = true; break;
+    case "pain-no": S.painAnswer[d] = "no"; break;
+    case "kind-shift": S.dayType[d] = "shift"; S.animate = true; break;
+    case "kind-off": S.dayType[d] = "off"; S.animate = true; break;
+  }
+  render();
+});
+
+const isWhole = v => /^\d+$/.test(v.trim());
+$("logArea").addEventListener("click", e => {
+  const a = e.target.closest("button[data-act='log']"); if (!a) return;
+  const p = $("logP").value || "0", u = $("logU").value || "0";
+  if (!isWhole(p) || !isWhole(u) || (+p === 0 && +u === 0)) { S.logMsg = t().logBad; render(); return; }
+  const prev = S.logged[S.date] || { pages: 0, units: 0 };
+  S.logged[S.date] = { pages: prev.pages + +p, units: prev.units + +u }; S.logMsg = "";
+  render();
+});
+
+const validCount = v => isWhole(v) && +v >= 1;
+$("saveTarget").addEventListener("click", () => {
+  const p = $("tPages").value, u = $("tUnits").value;
+  S.pendingTarget = null;
+  if (!validCount(p) || !validCount(u)) { S.targetMsg = t().atLeast1; render(); return; }
+  S.targetMsg = "";
+  const tg = { pages: +p, units: +u };
+  if (tg.pages > 60) S.pendingTarget = tg; else { S.target = tg; S.editTarget = false; }
+  render();
+});
+$("targetMsg").addEventListener("click", e => {
+  const a = e.target.closest("button[data-act]"); if (!a) return;
+  if (a.dataset.act === "t-yes") { S.target = S.pendingTarget; S.editTarget = false; }
+  S.pendingTarget = null; render();
+});
+$("targetLine").addEventListener("click", e => {
+  if (!e.target.closest("button[data-act='t-change']")) return;
+  S.editTarget = true; $("tPages").value = S.target.pages; $("tUnits").value = S.target.units; render();
+});
+
+render();
+</script>
+</body>
+</html>
