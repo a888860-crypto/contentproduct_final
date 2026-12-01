@@ -113,6 +113,11 @@
   .legend .period::before { background: var(--period); }
   .legend .ckl::before { content: "✓"; width: auto; height: auto; background: none; color: var(--calm); font-weight: 700; }
   .num { width: 5em; }
+  .wkdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; }
+  .wkdays button { padding: 6px 0; font-size: 13px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .wkdays button b { font-size: 14px; }
+  .wkdays button.on { background: var(--calm-soft); border-color: var(--calm); }
+  .wkdays button:not(.on) { color: var(--muted); }
   footer { text-align: center; color: var(--muted); font-size: 14px; padding: 12px 0 16px; }
   .hidden { display: none !important; }
 </style>
@@ -135,8 +140,6 @@
     <div class="card" id="checkin"></div>
     <!-- 3/4. Task card + override -->
     <div id="taskArea"></div>
-    <!-- S9: record what she studied -->
-    <div id="logArea"></div>
     <!-- 5. Link: Week -->
     <a href="#" class="link" id="toWeek">Week →</a>
   </section>
@@ -144,6 +147,8 @@
   <section id="week" class="hidden">
     <div class="card" id="weekStrip"></div>
     <div class="card" id="weekCounts"></div>
+    <!-- S9: record what she studied, after studying -->
+    <div id="logArea"></div>
     <div class="card">
       <h2 id="tHead">Weekly target</h2>
       <div id="targetLine" class="row between hidden"></div>
@@ -156,6 +161,8 @@
         <div id="targetMsg"></div>
       </div>
     </div>
+    <!-- S10: my work week, saved on this phone -->
+    <div class="card" id="workWeek"></div>
     <a href="#" class="link" id="toToday">← Today</a>
   </section>
 
@@ -223,7 +230,7 @@ const TXT = {
     wd: { Mon: "Mon", Tue: "Tue", Wed: "Wed", Thu: "Thu", Fri: "Fri", Sat: "Sat", Sun: "Sun" }, stripWork: "work", stripOff: "off",
     footer: "Prototype with made-up data",
     logHead: "What did you study?", add: "Add", logBad: "Enter whole numbers, at least one above 0",
-    logged: (p, u) => `Added today: ${plural(p, "page")}, ${plural(u, "unit")}`
+    logged: (d, p, u) => `Added on ${d}: ${plural(p, "page")}, ${plural(u, "unit")}`
   }
 };
 
@@ -239,8 +246,32 @@ const S = {
   dayType: {},      // date -> "shift" | "off" when shift_end is missing
   target: null, editTarget: false, pendingTarget: null, targetMsg: "",
   logged: {}, logMsg: "",  // S9: date -> {pages, units}
+  week: null, weekDraft: null, weekMsg: "", weekAsk: false,  // S10: {days: {Mon: "work"|"off", ...}, end: "18:00"}
   animate: false
 };
+
+// ---------- S10: work week (the only thing kept after a reload, on this phone only) ----------
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEK_KEY = "studyPlanner.workWeek";
+function sampleWeek() { // from the data: Wed and Thu off, others end 18:00
+  const days = {}; let end = "";
+  for (const w of WEEKDAYS) {
+    const r = DATA.find(x => x.weekday === w);
+    days[w] = r && r.shift_end === "off" ? "off" : "work";
+    if (r && r.shift_end && r.shift_end !== "off" && !end) end = r.shift_end;
+  }
+  return { days, end };
+}
+function loadWeek() {
+  try {
+    const w = JSON.parse(localStorage.getItem(WEEK_KEY));
+    if (w && w.days && WEEKDAYS.every(d => w.days[d] === "work" || w.days[d] === "off") && typeof w.end === "string") return w;
+  } catch (e) {}
+  return null;
+}
+const copyWeek = w => ({ days: { ...w.days }, end: w.end });
+S.week = loadWeek();
+S.weekDraft = copyWeek(S.week || sampleWeek());
 
 const $ = id => document.getElementById(id);
 const t = () => TXT.en;
@@ -251,7 +282,12 @@ const isHard = d => {
   return !!c && (HARD_PHASES.includes(r.phase) || c.energy <= 2 || c.pain >= 3);
 };
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-const dayKind = d => { const se = row(d).shift_end; if (!se) return S.dayType[d] || null; return se === "off" ? "off" : "shift"; };
+// Her saved work week wins over the data; the data is used until she saves one.
+const shiftEnd = d => {
+  if (S.week) return S.week.days[row(d).weekday] === "off" ? "off" : S.week.end;
+  return row(d).shift_end;
+};
+const dayKind = d => { const se = shiftEnd(d); if (!se) return S.dayType[d] || null; return se === "off" ? "off" : "shift"; };
 
 function weekDates(d) { // counters reset on Monday
   let i = DATES.indexOf(d);
@@ -274,7 +310,8 @@ function render() {
   $("week").classList.toggle("hidden", S.view !== "week");
   $("phaseTag").textContent = T.phase[r.phase] || r.phase;
   $("phaseTag").className = "tag " + g;
-  $("shiftTag").textContent = !r.shift_end ? T.shiftUnknown : r.shift_end === "off" ? T.off : T.work(r.shift_end);
+  const se = shiftEnd(S.date);
+  $("shiftTag").textContent = !se ? T.shiftUnknown : se === "off" ? T.off : T.work(se);
   $("toWeek").textContent = T.toWeek; $("toToday").textContent = T.toToday; $("footer").textContent = T.footer;
   S.view === "today" ? renderToday() : renderWeek();
   S.animate = false;
@@ -308,7 +345,6 @@ function renderCheckin() {
 function renderToday() {
   renderCheckin();
   const T = t(), d = S.date, c = S.saved[d], area = $("taskArea"), enter = S.animate ? " enter" : "";
-  $("logArea").innerHTML = "";
   if (!c) { area.innerHTML = `<div class="card"><div class="big">${T.checkFirst}</div></div>`; return; }
 
   let html = S.editing[d] ? `<div class="status">${esc(T.checkedIn(c.energy, c.pain))}</div>` : "";
@@ -348,16 +384,19 @@ function renderToday() {
     html += `<button class="textbtn" data-act="undo">${T.back}</button>`;
   }
   area.innerHTML = html;
+}
 
-  { // S9: record what she studied
-    const l = S.logged[d];
-    $("logArea").innerHTML = `<div class="card"><h2>${T.logHead}</h2>
+function renderLog() { // S9, on Week: for the chosen date
+  const T = t(), d = S.date, l = S.logged[d];
+  $("logArea").innerHTML = `<div class="card"><h2>${T.logHead}</h2>
+      <div class="status">${d}</div>
       <div class="row"><label>${T.pages} <input id="logP" class="num" inputmode="numeric"></label>
       <label>${T.units} <input id="logU" class="num" inputmode="numeric"></label>
       <button data-act="log">${T.add}</button></div>
       ${S.logMsg ? `<div class="error">${esc(S.logMsg)}</div>` : ""}
-      ${l ? `<div class="status" style="margin:10px 0 0">${esc(T.logged(l.pages, l.units))}</div>` : ""}</div>`;
-  }
+      ${S.pendingLog ? `<div class="card ask" style="margin:12px 0 0">${S.pendingLog.pages} pages in one go is more than 60. Add anyway?
+        <div class="row"><button data-act="log-yes">Add</button><button data-act="log-no">Change</button></div></div>` : ""}
+      ${l ? `<div class="status" style="margin:10px 0 0">${esc(T.logged(d, l.pages, l.units))}</div>` : ""}</div>`;
 }
 
 function bar(label, done, target) {
@@ -374,7 +413,7 @@ function renderWeek() {
     const x = row(d);
     return `<button class="day${d === S.date ? " sel" : ""}" data-date="${d}" aria-label="${d}${S.saved[d] ? ", " + T.legCk : ""}">
       <div class="wd">${T.wd[x.weekday]}</div><div class="dn">${+d.slice(8)}</div>
-      <div class="ph ${phaseGroup(x.phase)}"></div><div class="sh">${x.shift_end === "off" ? T.stripOff : T.stripWork}</div>
+      <div class="ph ${phaseGroup(x.phase)}"></div><div class="sh">${shiftEnd(d) === "off" ? T.stripOff : T.stripWork}</div>
       <div class="ck">${S.saved[d] ? "✓" : ""}</div></button>`;
   }).join("")}</div>
   <div class="legend"><span class="normal">${T.legNormal}</span><span class="pre">${T.legPre}</span><span class="period">${T.legPeriod}</span><span class="ckl">${T.legCk}</span></div>`;
@@ -402,10 +441,27 @@ function renderWeek() {
   if (S.pendingTarget) msg = `<div class="card ask" style="margin:12px 0 0">${T.over60}
       <div class="row"><button data-act="t-yes">${T.save}</button><button data-act="t-no">${T.changeIt}</button></div></div>`;
   $("targetMsg").innerHTML = msg;
+  renderLog();
+  renderWorkWeek();
+}
+
+function renderWorkWeek() {
+  const w = S.weekDraft;
+  let msg = S.weekMsg ? `<div class="${S.weekMsg.startsWith("Enter") ? "error" : "status"}" style="margin-top:8px">${esc(S.weekMsg)}</div>` : "";
+  if (S.weekAsk) msg = `<div class="card ask" style="margin:12px 0 0">Ends at ${esc(w.end)}. Is that a night shift? Save anyway?
+      <div class="row"><button data-act="w-yes">Save</button><button data-act="w-no">Change</button></div></div>`;
+  $("workWeek").innerHTML = `<h2>My work week</h2>
+    <div class="wkdays">${WEEKDAYS.map(d =>
+      `<button data-day="${d}" class="${w.days[d] === "work" ? "on" : ""}" aria-pressed="${w.days[d] === "work"}" aria-label="${d}: ${w.days[d] === "work" ? "Work" : "Off"}"><b>${d}</b>${w.days[d] === "work" ? "Work" : "Off"}</button>`).join("")}</div>
+    <label>Shift ends <input type="time" id="wEnd" value="${esc(w.end)}"></label>
+    <button class="primary" data-act="w-save">Save work week</button>
+    <div class="status" style="margin-top:8px">${S.week ? "Saved on this phone." : "Using the sample week."}</div>
+    ${S.week ? `<button class="textbtn inline" data-act="w-reset">Reset to sample week</button>` : ""}
+    ${msg}`;
 }
 
 // ---------- Events ----------
-const setDate = d => { S.date = d; S.askOverride = null; S.targetMsg = ""; S.logMsg = ""; render(); };
+const setDate = d => { S.date = d; S.askOverride = null; S.targetMsg = ""; S.logMsg = ""; S.pendingLog = null; render(); };
 $("date").addEventListener("change", e => setDate(e.target.value));
 $("weekStrip").addEventListener("click", e => { const b = e.target.closest("button[data-date]"); if (b) setDate(b.dataset.date); });
 $("toWeek").addEventListener("click", e => { e.preventDefault(); S.view = "week"; render(); });
@@ -447,12 +503,22 @@ $("taskArea").addEventListener("click", e => {
 });
 
 const isWhole = v => /^\d+$/.test(v.trim());
-$("logArea").addEventListener("click", e => {
-  const a = e.target.closest("button[data-act='log']"); if (!a) return;
-  const p = $("logP").value || "0", u = $("logU").value || "0";
-  if (!isWhole(p) || !isWhole(u) || (+p === 0 && +u === 0)) { S.logMsg = t().logBad; render(); return; }
+function addLog(entry) {
   const prev = S.logged[S.date] || { pages: 0, units: 0 };
-  S.logged[S.date] = { pages: prev.pages + +p, units: prev.units + +u }; S.logMsg = "";
+  S.logged[S.date] = { pages: prev.pages + entry.pages, units: prev.units + entry.units };
+  S.logMsg = ""; S.pendingLog = null;
+}
+$("logArea").addEventListener("click", e => {
+  const a = e.target.closest("button[data-act]"); if (!a) return;
+  if (a.dataset.act === "log-yes") { addLog(S.pendingLog); render(); return; }
+  if (a.dataset.act === "log-no") { S.pendingLog = null; render(); return; }
+  if (a.dataset.act !== "log") return;
+  const p = $("logP").value || "0", u = $("logU").value || "0";
+  S.pendingLog = null;
+  if (!isWhole(p) || !isWhole(u) || (+p === 0 && +u === 0)) { S.logMsg = t().logBad; render(); return; }
+  const entry = { pages: +p, units: +u };
+  if (entry.pages > 60) { S.pendingLog = entry; S.logMsg = ""; render(); return; }  // ask a person: one entry above 60 pages
+  addLog(entry);
   render();
 });
 
@@ -474,6 +540,34 @@ $("targetMsg").addEventListener("click", e => {
 $("targetLine").addEventListener("click", e => {
   if (!e.target.closest("button[data-act='t-change']")) return;
   S.editTarget = true; $("tPages").value = S.target.pages; $("tUnits").value = S.target.units; render();
+});
+
+// S10 events
+function commitWeek() {
+  S.week = copyWeek(S.weekDraft); S.weekAsk = false;
+  try { localStorage.setItem(WEEK_KEY, JSON.stringify(S.week)); S.weekMsg = ""; }
+  catch (e) { S.weekMsg = "Saved until you reload (this browser can't keep it)."; }
+}
+$("workWeek").addEventListener("input", e => { if (e.target.id === "wEnd") S.weekDraft.end = e.target.value; });
+$("workWeek").addEventListener("click", e => {
+  const day = e.target.closest("button[data-day]"), a = e.target.closest("button[data-act]");
+  if (day) { const d = day.dataset.day; S.weekDraft.days[d] = S.weekDraft.days[d] === "work" ? "off" : "work"; S.weekMsg = ""; render(); return; }
+  if (!a) return;
+  const w = S.weekDraft, anyWork = WEEKDAYS.some(d => w.days[d] === "work");
+  switch (a.dataset.act) {
+    case "w-save":
+      S.weekAsk = false;
+      if (anyWork && !w.end) { S.weekMsg = "Enter an end time"; break; }
+      if (anyWork && (w.end >= "23:00" || w.end < "06:00")) { S.weekAsk = true; S.weekMsg = ""; break; }
+      commitWeek(); break;
+    case "w-yes": commitWeek(); break;
+    case "w-no": S.weekAsk = false; break;
+    case "w-reset":
+      S.week = null; S.weekAsk = false; S.weekMsg = "";
+      try { localStorage.removeItem(WEEK_KEY); } catch (err) {}
+      S.weekDraft = copyWeek(sampleWeek()); break;
+  }
+  render();
 });
 
 render();
