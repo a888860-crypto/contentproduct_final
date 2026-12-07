@@ -333,31 +333,42 @@ function initWeek() {
 }
 
 // ---------- Find (filter page) ----------
-const F = { q: "", type: "", min: "" };
-function renderFind() {
-  const chip = (k, v, label) => `<button data-f="${k}" data-v="${v}" aria-pressed="${F[k] === v}" class="${F[k] === v ? "on" : ""}">${label}</button>`;
-  $("types").innerHTML = chip("type", "", "All") + Object.entries(SECTIONS).map(([k, s]) => chip("type", k, `${s.icon} ${s.name}`)).join("");
-  $("mins").innerHTML = chip("min", "", "Any") + ["15", "40", "60"].map(m => chip("min", m, (m === "15" ? "15–25" : m) + " min")).join("");
-  const words = F.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = ACTIVITIES.filter(a => a.section && (!F.type || a.section === F.type) && (!F.min || a.min === +F.min) &&
-    words.every(w => [a.title, a.intro, SECTIONS[a.section].name, ...(a.steps || [])].join(" ").toLowerCase().includes(w)));
-  $("count").textContent = hits.length === 1 ? "1 activity" : `${hits.length} activities`;
-  $("results").innerHTML = hits.length ? hits.map(actCard).join("")
-    : `<div class="card"><div class="big">Nothing matches</div><button class="primary" data-clear>Clear filters</button></div>`;
-  const qs = new URLSearchParams(Object.entries(F).filter(([, v]) => v)).toString();
+const F = { q: "", min: "", open: [] }; // open: the types whose block is open
+function saveFind() { // in the address, so Back from an activity brings the same view
+  const qs = new URLSearchParams(Object.entries({ q: F.q, min: F.min, type: F.open.join(",") }).filter(([, v]) => v)).toString();
   try { history.replaceState(null, "", "filter.html" + (qs ? "?" + qs : "")); } catch (e) {}
+}
+function renderFind() {
+  $("mins").innerHTML = [["", "Any"], ["15", "15–25 min, light"], ["40", "40 min"], ["60", "60 min"]].map(([v, label]) =>
+    `<button data-min="${v}" aria-pressed="${F.min === v}" class="${F.min === v ? "on" : ""}">${label}</button>`).join("");
+  const words = F.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = ACTIVITIES.filter(a => a.section && (!F.min || a.min === +F.min) &&
+    words.every(w => [a.title, a.intro, SECTIONS[a.section].name, ...(a.steps || [])].join(" ").toLowerCase().includes(w)));
+  $("results").innerHTML = hits.length ? Object.entries(SECTIONS).map(([k, s]) => {
+    const list = hits.filter(a => a.section === k);
+    return list.length ? `<details class="card block" data-type="${k}" ${words.length || F.open.includes(k) ? "open" : ""}>
+      <summary><span class="icon" aria-hidden="true">${s.icon}</span><span class="what"><b>${s.name}</b>${s.pick}</span></summary>
+      ${list.map(a => `<a class="pick" href="content.html?id=${a.id}"><b>${esc(a.title)}</b><span>${a.intro}</span><span class="tag ${a.light ? "pre" : "calm"}">${a.light ? "15–25 min, light" : a.min + " min"}</span></a>`).join("")}</details>` : "";
+  }).join("") : `<div class="card"><div class="big">Nothing matches</div><button class="primary" data-clear>Clear filters</button></div>`;
+  saveFind();
 }
 function initFind() {
   const p = new URLSearchParams(location.search);
   F.q = p.get("q") || "";
-  F.type = Object.hasOwn(SECTIONS, p.get("type")) ? p.get("type") : "";
+  F.open = (p.get("type") || "").split(",").filter(k => Object.hasOwn(SECTIONS, k));
   F.min = ["15", "40", "60"].includes(p.get("min")) ? p.get("min") : "";
   $("q").value = F.q;
   $("q").addEventListener("input", e => { F.q = e.target.value; renderFind(); });
   document.querySelector("main").addEventListener("click", e => {
-    const b = e.target.closest("[data-f]");
-    if (b) { F[b.dataset.f] = b.dataset.v; renderFind(); document.querySelector(`[data-f="${b.dataset.f}"][data-v="${b.dataset.v}"]`).focus(); }
-    if (e.target.closest("[data-clear]")) { F.q = F.type = F.min = ""; $("q").value = ""; renderFind(); $("q").focus(); }
+    const b = e.target.closest("[data-min]"), sum = e.target.closest(".block summary");
+    if (b) { F.min = b.dataset.min; renderFind(); document.querySelector(`[data-min="${F.min}"]`).focus(); }
+    if (sum && !F.q.trim()) { // runs just before the browser opens or closes the block
+      const box = sum.parentNode, k = box.dataset.type;
+      F.open = F.open.filter(x => x !== k);
+      if (!box.open) F.open.push(k);
+      saveFind();
+    }
+    if (e.target.closest("[data-clear]")) { F.q = F.min = ""; $("q").value = ""; renderFind(); window.scrollTo(0, 0); }
   });
 }
 

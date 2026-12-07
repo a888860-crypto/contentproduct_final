@@ -15,14 +15,14 @@ const CSV = `date,weekday,shift_end,phase,energy,pain,pages_done_week,units_done
 2026-12-13,Sat,18:00,normal,4,0,18,1
 2026-12-14,Sun,18:00,normal,4,0,24,2`;
 
-// The six kinds of study. Each one is a section page. They work for any subject: she types in her own.
+// The six kinds of study (pick: the hint on its block in Find). Each one is a section page. They work for any subject: she types in her own.
 const SECTIONS = {
-  reading:  { name: "Reading",  icon: "📖", about: "For books, notes and handouts. Counts in pages." },
-  practice: { name: "Cards and lessons", icon: "✏️", about: "Your own cards for what you know, and lessons for what is new. Lessons count in units." },
-  video:    { name: "Video",    icon: "🎬", about: "Ways to learn from online lessons and videos. Counts in minutes." },
-  podcast:  { name: "Podcast",  icon: "🎧", about: "Ways to learn by listening, including lying down. Counts in minutes." },
-  homework: { name: "Homework", icon: "📝", about: "For assignments. They go on your list." },
-  todo:     { name: "To-dos",   icon: "✅", about: "Small things that take up space in your head. They go on your list." }
+  reading:  { name: "Reading",  icon: "📖", pick: "I have a book or notes with me", about: "For books, notes and handouts. Counts in pages." },
+  practice: { name: "Cards and lessons", icon: "✏️", pick: "I want to remember things or learn something new", about: "Your own cards for what you know, and lessons for what is new. Lessons count in units." },
+  video:    { name: "Video",    icon: "🎬", pick: "I would rather watch", about: "Ways to learn from online lessons and videos. Counts in minutes." },
+  podcast:  { name: "Podcast",  icon: "🎧", pick: "I want to rest my eyes and listen", about: "Ways to learn by listening, including lying down. Counts in minutes." },
+  homework: { name: "Homework", icon: "📝", pick: "I have an assignment to hand in", about: "For assignments. They go on your list." },
+  todo:     { name: "To-dos",   icon: "✅", pick: "I want to clear my head first", about: "Small things that take up space in your head. They go on your list." }
 };
 
 // min: minutes. light: fine for a hard day, and stretches from 15 to 25 minutes with her points ({min} in the steps).

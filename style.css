@@ -166,3 +166,22 @@ dialog .fields input { display: block; margin-top: 4px; min-width: 60%; }
 .flip { overflow-wrap: anywhere; }
 .items .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 main p a { color: var(--accent); }
+
+/* Find: guide and one block per type */
+.guide { margin: 0 0 16px; }
+.step { margin-top: 20px; margin-bottom: 10px; }
+.block { padding: 0; margin-bottom: 10px; font-size: inherit; color: var(--ink); }
+.block summary { list-style: none; text-decoration: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 20px; }
+.block summary::-webkit-details-marker { display: none; }
+.block summary::after { content: ""; flex: none; width: 9px; height: 9px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 4px 0 2px; transition: transform .2s; }
+.block[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.block .icon { font-size: 28px; line-height: 1; }
+.block .what { flex: 1; min-width: 0; font-size: 16px; line-height: 1.35; color: var(--muted); }
+.block .what b { display: block; font-size: 19px; color: var(--ink); }
+.pick { display: block; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.pick:last-child { border-radius: 0 0 20px 20px; }
+.pick:hover { background: var(--soft); }
+.pick b, .pick span { display: block; }
+.pick span { font-size: 16px; color: var(--muted); }
+.pick .tag { display: inline-block; margin-top: 6px; font-size: 15px; color: var(--ink); }
+.search { display: block; margin-top: 12px; }
